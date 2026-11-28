@@ -17,6 +17,18 @@ export default async function SettingsPage() {
 
   const settings = await prisma.cooperativeSettings.findFirst();
 
+  const serializedSettings = settings
+    ? {
+        ...settings,
+        normKwhPerMonth:
+          settings.normKwhPerMonth !== null && settings.normKwhPerMonth !== undefined
+            ? Number(settings.normKwhPerMonth)
+            : null,
+        startDate: settings.startDate ? settings.startDate.toISOString() : null,
+        updatedAt: settings.updatedAt ? settings.updatedAt.toISOString() : null,
+      }
+    : null;
+
   return (
     <div className="p-8 max-w-4xl mx-auto space-y-6">
       <div>
@@ -29,7 +41,7 @@ export default async function SettingsPage() {
         </p>
       </div>
 
-      <SettingsForm initialData={settings} />
+      <SettingsForm initialData={serializedSettings} />
     </div>
   );
 }
