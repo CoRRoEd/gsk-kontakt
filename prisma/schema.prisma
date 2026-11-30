@@ -191,6 +191,7 @@ model TariffSet {
   name        String
   paymentType PaymentType  @default(electricity) @map("payment_type")
   tariffType  TariffType   @map("tariff_type")
+  unit        TariffUnit @default(month) // <-- ДОБАВИМ ЭТОТ ПАРАМЕТР
   priceT1     Decimal      @map("price_t1") @db.Decimal(10, 2)
   priceT2     Decimal?     @map("price_t2") @db.Decimal(10, 2)
   validFrom   DateTime     @map("valid_from")
@@ -760,13 +761,30 @@ enum TariffStatus {
 
 enum PaymentType {
   electricity
+  membership_fee        // Членский взнос
+  targeted_fee          // Целевой взнос
+  garage_connection     // Подключение гаража
+  meter_replacement     // Замена ПУ
+  parking_guarded_daily // Охраняемая стоянка сутки
+  parking_guarded_month // Охраняемая стоянка месяц
+  tow_territory         // Эвакуатор по территории
+  tow_call              // Заказ эвакуатора
+  lift_rent             // Аренда подъёмника
+  box_rent_daily        // Аренда бокса сутки
+  box_rent_month        // Аренда бокса месяц
+  maintenance_fee
   debt_payment
   debt_carryover
-  membership_fee
-  maintenance_fee
-  targeted_fee
   penalty
   adjustment
+}
+
+enum TariffUnit {
+  hour
+  day
+  month
+  unit
+  t1_t2 // Для электроэнергии (показывает два поля)
 }
 
 enum ChargeSource {

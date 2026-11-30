@@ -26,14 +26,12 @@ export default async function AdminAppealsPage() {
         } 
       // Председатель видит все заявки
       : {
-          // Можно отфильтровать по теме, если нужно, но пока показываем все
+          // Пока фильтруем только по замене счетчиков (в будущем тут можно добавить другие темы)
           topic: 'meter_replacement' 
         },
     orderBy: { createdAt: 'desc' },
     include: { 
       user: true,
-      // Если нужна связь с гаражом, чтобы вывести его номер, можно добавить в schema.prisma:
-      // garage: true 
     }
   });
 
@@ -52,14 +50,14 @@ export default async function AdminAppealsPage() {
             ) : (
               <>
                 <ShieldAlert className="text-blue-600" size={28} />
-                Обращения по ПУ
+                Обращения собственников
               </>
             )}
           </h1>
           <p className="text-slate-500 mt-1 text-sm">
             {isElectrician 
               ? 'Список задач по замене и обслуживанию приборов учета' 
-              : 'Заявки от собственников на замену счетчиков, переданные в работу'}
+              : 'Заявки от собственников на электротехнические работы'}
           </p>
         </div>
       </div>
@@ -125,7 +123,7 @@ export default async function AdminAppealsPage() {
                   isElectrician={isElectrician}
                   isChairman={isChairman}
                   assignedToId={appeal.assignedToId}
-                  garageId={appeal.garageId} // <-- Передаем ID гаража для перехода
+                  garageId={appeal.garageId}
                 />
               </div>
 

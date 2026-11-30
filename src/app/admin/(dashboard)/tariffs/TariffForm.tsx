@@ -2,45 +2,75 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, Plus, X } from 'lucide-react';
+import { Loader2, Plus, CheckCircle2 } from 'lucide-react';
+
+// Справочники для выпадающих списков
+const SERVICE_OPTIONS = [
+  { value: 'membership_fee', label: 'Членские платежи' },
+  { value: 'targeted_fee', label: 'Целевой платёж' },
+  { value: 'garage_connection', label: 'Услуга подключения гаража' },
+  { value: 'meter_replacement', label: 'Замена ПУ' },
+  { value: 'parking_guarded_daily', label: 'Охраняемая стоянка по-суточно' },
+  { value: 'parking_guarded_month', label: 'Охраняемая стоянка на месяц' },
+  { value: 'tow_territory', label: 'Эвакуатор транспорта по территории ГСК' },
+  { value: 'tow_call', label: 'Заказ эвакуатора' },
+  { value: 'lift_rent', label: 'Аренда подъёмника в час' },
+  { value: 'box_rent_daily', label: 'Аренда бокса по-суточно' },
+  { value: 'box_rent_month', label: 'Аренда бокса на мес.' },
+  { value: 'electricity', label: 'Электроэнергия (ПУ)' },
+];
+
+const UNIT_OPTIONS = [
+  { value: 'hour', label: 'Час' },
+  { value: 'day', label: 'День' },
+  { value: 'month', label: 'Месяц' },
+  { value: 'unit', label: 'Единица (шт.)' },
+  { value: 't1_t2', label: 'Т1, Т2 (для ПУ)' },
+];
 
 export default function TariffForm() {
   const router = useRouter();
-  const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
 
-  const [name, setName] = useState('');
-  const [type, setType] = useState<'single' | 'dual'>('single');
+  // Состояния полей
+  const [serviceType, setServiceType] = useState('membership_fee');
+  const [unit, setUnit] = useState('month');
   const [priceT1, setPriceT1] = useState('');
   const [priceT2, setPriceT2] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+
+  // Проверяем, нужны ли два тарифа (Т1 и Т2)
+  const isDualTariff = serviceType === 'electricity' || unit === 't1_t2';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setSuccess(false);
 
     try {
       const res = await fetch('/api/admin/tariffs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name,
-          tariffType: type,
+          paymentType: serviceType,
+          unit: unit,
           priceT1: Number(priceT1),
-          priceT2: type === 'dual' ? Number(priceT2) : undefined,
-          validFrom: date,
+          priceT2: isDualTariff && priceT2 ? Number(priceT2) : null,
         }),
       });
 
       const data = await res.json();
+
       if (data.ok) {
-        setIsOpen(false);
-        setName(''); setPriceT1(''); setPriceT2('');
+        setSuccess(true);
+        setPriceT1('');
+        setPriceT2('');
         router.refresh();
+        setTimeout(() => setSuccess(false), 3000);
       } else {
-        setError(data.error.message);
+        setError(data.error?.message || 'Ошибка при создании тарифа');
       }
     } catch {
       setError('Ошибка сети');
@@ -49,60 +79,84 @@ export default function TariffForm() {
     }
   };
 
-  if (!isOpen) {
-    return (
-      <button onClick={() => setIsOpen(true)} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition">
-        <Plus size={18} /> Установить тариф
-      </button>
-    );
-  }
-
   return (
-    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col">
-        <div className="flex justify-between items-center p-6 border-b border-slate-100">
-          <h2 className="text-xl font-bold text-slate-900">Новый тариф</h2>
-          <button onClick={() => setIsOpen(false)} className="text-slate-400 hover:text-slate-700"><X size={24} /></button>
-        </div>
-        <div className="p-6">
-          <form id="tariff-form" onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Название</label>
-              <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Электроэнергия, 2027" className="w-full px-3 py-2 border rounded-lg focus:ring-2 outline-none" required />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Тип учёта</label>
-              <div className="flex gap-4">
-                <label className="flex items-center gap-2 cursor-pointer"><input type="radio" checked={type === 'single'} onChange={() => setType('single')} /> <span className="text-sm">Однотарифный</span></label>
-                <label className="flex items-center gap-2 cursor-pointer"><input type="radio" checked={type === 'dual'} onChange={() => setType('dual')} /> <span className="text-sm">Двухтарифный</span></label>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Цена T1 (руб.)</label>
-                <input type="number" step="0.01" value={priceT1} onChange={e => setPriceT1(e.target.value)} placeholder="11.00" className="w-full px-3 py-2 border rounded-lg focus:ring-2 outline-none" required />
-              </div>
-              {type === 'dual' && (
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Цена T2 (руб.)</label>
-                  <input type="number" step="0.01" value={priceT2} onChange={e => setPriceT2(e.target.value)} placeholder="5.50" className="w-full px-3 py-2 border rounded-lg focus:ring-2 outline-none" required />
-                </div>
-              )}
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Действует с даты</label>
-              <input type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full px-3 py-2 border rounded-lg focus:ring-2 outline-none" required />
-            </div>
-            {error && <div className="text-red-600 text-sm bg-red-50 p-3 rounded-lg">{error}</div>}
-          </form>
-        </div>
-        <div className="p-6 border-t bg-slate-50 flex justify-end gap-3">
-          <button type="button" onClick={() => setIsOpen(false)} className="px-4 py-2 text-slate-600 hover:bg-slate-200 rounded-lg">Отмена</button>
-          <button type="submit" form="tariff-form" disabled={loading} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
-            {loading && <Loader2 size={18} className="animate-spin" />} Сохранить
-          </button>
-        </div>
+    <form onSubmit={handleSubmit} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+      <h3 className="font-bold text-lg border-b border-slate-100 pb-3">Новый тариф</h3>
+
+      <div>
+        <label className="text-xs font-semibold text-slate-500 uppercase mb-1 block">Услуга / Взнос</label>
+        <select 
+          value={serviceType} 
+          onChange={(e) => setServiceType(e.target.value)}
+          className="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+        >
+          {SERVICE_OPTIONS.map(opt => (
+            <option key={opt.value} value={opt.value}>{opt.label}</option>
+          ))}
+        </select>
       </div>
-    </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="text-xs font-semibold text-slate-500 uppercase mb-1 block">
+            {isDualTariff ? 'Цена Т1 (День)' : 'Цена'}
+          </label>
+          <input 
+            type="number" 
+            step="0.01"
+            required 
+            value={priceT1}
+            onChange={(e) => setPriceT1(e.target.value)}
+            className="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+            placeholder="0.00"
+          />
+        </div>
+
+        {isDualTariff && (
+          <div>
+            <label className="text-xs font-semibold text-slate-500 uppercase mb-1 block">Цена Т2 (Ночь)</label>
+            <input 
+              type="number" 
+              step="0.01"
+              required={isDualTariff}
+              value={priceT2}
+              onChange={(e) => setPriceT2(e.target.value)}
+              className="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+              placeholder="0.00"
+            />
+          </div>
+        )}
+      </div>
+
+      <div>
+        <label className="text-xs font-semibold text-slate-500 uppercase mb-1 block">Период действия / Единица</label>
+        <select 
+          value={unit} 
+          onChange={(e) => setUnit(e.target.value)}
+          className="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+        >
+          {UNIT_OPTIONS.map(opt => (
+            <option key={opt.value} value={opt.value}>{opt.label}</option>
+          ))}
+        </select>
+      </div>
+
+      {error && <div className="text-red-600 text-sm bg-red-50 p-3 rounded-lg">{error}</div>}
+      
+      {success && (
+        <div className="text-green-700 text-sm bg-green-50 p-3 rounded-lg flex items-center gap-2">
+          <CheckCircle2 size={16} /> Тариф успешно добавлен!
+        </div>
+      )}
+
+      <button 
+        type="submit" 
+        disabled={loading} 
+        className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 transition flex justify-center items-center gap-2 disabled:opacity-50"
+      >
+        {loading ? <Loader2 size={18} className="animate-spin" /> : <Plus size={18} />}
+        Создать тариф
+      </button>
+    </form>
   );
 }
