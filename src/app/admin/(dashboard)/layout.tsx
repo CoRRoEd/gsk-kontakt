@@ -20,7 +20,6 @@ export default async function AdminLayout({
 }) {
   const session = await getIronSession<SessionData>(await cookies(), sessionOptions);
   
-  // СТРОГАЯ ПРОВЕРКА: пускаем в админку только персонал
   const staffRoles = ['accountant', 'chairman', 'admin', 'moderator', 'electrician'];
   
   if (!session.userId || !session.role || !staffRoles.includes(session.role)) {
@@ -28,7 +27,7 @@ export default async function AdminLayout({
   }
 
   // Определяем права доступа
-  const isManagement = ['chairman', 'admin'].includes(session.role); // Председатель и Админ
+  const isManagement = ['chairman', 'admin'].includes(session.role);
   const isAccountant = session.role === 'accountant';
   const isElectrician = session.role === 'electrician';
   const isModerator = session.role === 'moderator';
@@ -42,7 +41,6 @@ export default async function AdminLayout({
       take: 10
     });
     
-    // Маппим под формат клиентского компонента NotificationBell
     notifications = dbNotifs.map(n => {
       const payload = n.payload as any;
       return {
@@ -141,17 +139,14 @@ export default async function AdminLayout({
             </>
           )}
 
-          {/* МЕНЮ ЭЛЕКТРИКА */}
+          {/* МЕНЮ ЭЛЕКТРИКА (без вкладки "Гаражи") */}
           {isElectrician && (
             <>
-              <Link href="/admin/garages" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 hover:text-white transition-colors w-full whitespace-nowrap">
-                <Warehouse size={20} className="shrink-0" /><span className="font-medium">Гаражи</span>
-              </Link>
               <Link href="/admin/meters" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 hover:text-white transition-colors w-full whitespace-nowrap">
                 <Gauge size={20} className="shrink-0" /><span className="font-medium">Приборы учёта</span>
               </Link>
               <Link href="/admin/appeals" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 hover:text-white transition-colors w-full whitespace-nowrap">
-                <FileText size={20} className="shrink-0" /><span className="font-medium">Заявки на ПУ</span>
+                <FileText size={20} className="shrink-0" /><span className="font-medium">Заявки</span>
               </Link>
             </>
           )}

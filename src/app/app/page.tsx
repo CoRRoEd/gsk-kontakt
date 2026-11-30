@@ -186,12 +186,12 @@ export default async function AppPage() {
             <Megaphone size={28} className="text-blue-500 mb-4" />
             <h3 className="text-lg font-bold text-slate-900 mb-2">Внимание всем!</h3>
             <p className="text-sm text-slate-600 leading-relaxed mb-4 flex-1">
-              Теперь вы можете передавать показания ПУ, получать расчёт и квитанции об оплате онлайн в своём личном кабинете.
+              Теперь вы можете передавать показания ПУ, получать расчёт и квитанции об оплате онлайн в своём личном кабинете, прямо с телефона.
             </p>
             
             <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 mt-auto">
               <p className="text-sm font-semibold text-blue-900 mb-3">
-                Как это сделать? Смотрите инструкцию:
+                Как это сделать? Смотрите короткие видео-инструкции:
               </p>
               <Link 
                 href="/app/help" 
@@ -222,7 +222,7 @@ export default async function AppPage() {
             <div className="p-4 border-b border-slate-100 hover:bg-slate-50 transition cursor-pointer flex justify-between items-center group">
               <div>
                 <p className="font-medium text-slate-900 text-sm">Добро пожаловать!</p>
-                <p className="text-xs text-slate-500 mt-1">Показания теперь онлайн.</p>
+                <p className="text-xs text-slate-500 mt-1">Подать показания счётчика теперь можно онлайн.</p>
               </div>
               <ChevronRight size={16} className="text-slate-300 group-hover:text-blue-500 transition" />
             </div>

@@ -7,8 +7,14 @@ import { sessionOptions, SessionData } from '@/lib/auth/session';
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await getIronSession<SessionData>(await cookies(), sessionOptions);
-    if (!session.userId || session.role === 'owner') {
-      return NextResponse.json({ ok: false, error: { message: 'Доступ запрещен' } }, { status: 403 });
+    
+    // 🔒 СТРОГАЯ ПРОВЕРКА: Только Председатель и Админ могут удалять ПУ
+    const allowedRoles = ['chairman', 'admin'];
+    if (!session.userId || !session.role || !allowedRoles.includes(session.role)) {
+      return NextResponse.json({ 
+        ok: false, 
+        error: { message: 'Доступ запрещен. Удалять приборы учета могут только Председатель или Администратор.' } 
+      }, { status: 403 });
     }
 
     const { id } = await params;
@@ -32,6 +38,6 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     return NextResponse.json({ ok: true, data: { message: 'Счётчик успешно удален' } });
   } catch (error) {
     console.error('Delete meter error:', error);
-    return NextResponse.json({ ok: false, error: { message: 'Ошибка сервера' } }, { status: 500 });
+    return NextResponse.json({ ok: false, error: { message: 'Ошибка сервера при удалении' } }, { status: 500 });
   }
 }

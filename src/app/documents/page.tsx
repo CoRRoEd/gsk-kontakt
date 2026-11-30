@@ -132,17 +132,15 @@ export default async function PublicDocumentsPage() {
                         </div>
                       </div>
 
-                      {doc.pdfUrl ? (
+                      {doc.pdfUrl && (
                         <a
-                          href={doc.pdfUrl}
+                          href={`/api/documents/${doc.id}/file`}
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 transition font-medium text-sm shrink-0"
                         >
                           <Download size={16} /> Скачать PDF
                         </a>
-                      ) : (
-                        <span className="text-xs text-slate-400 shrink-0">Файл не прикреплён</span>
                       )}
                     </div>
                   </li>

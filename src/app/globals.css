@@ -31,3 +31,32 @@
     @apply bg-background text-foreground;
   }
 }
+
+@keyframes bell-vibrate {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  15% {
+    transform: rotate(14deg);
+  }
+  30% {
+    transform: rotate(-14deg);
+  }
+  45% {
+    transform: rotate(10deg);
+  }
+  60% {
+    transform: rotate(-10deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+  90% {
+    transform: rotate(-6deg);
+  }
+}
+
+.animate-bell-vibrate {
+  animation: bell-vibrate 1.1s ease-in-out infinite;
+  transform-origin: top center;
+}

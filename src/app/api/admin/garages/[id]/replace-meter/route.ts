@@ -145,13 +145,36 @@ export async function POST(
         }
       }
 
-      return { replacement, newMeter };
+      // Д) АВТОМАТИЧЕСКОЕ ЗАКРЫТИЕ ЗАЯВКИ СОБСТВЕННИКА
+      // Ищем активную заявку на замену ПУ для этого гаража
+      const activeAppeal = await tx.appeal.findFirst({
+        where: {
+          garageId: garageId,
+          topic: 'meter_replacement',
+          status: 'in_progress'
+        }
+      });
+
+      if (activeAppeal) {
+        await tx.appeal.update({
+          where: { id: activeAppeal.id },
+          data: {
+            status: 'resolved',
+            resolution: 'Работы выполнены. Прибор учета заменен.',
+            isReadByOwner: false // Уведомляем собственника (зажигаем колокольчик)
+          }
+        });
+      }
+
+      return { replacement, newMeter, appealClosed: !!activeAppeal };
     });
 
     return NextResponse.json({ 
       ok: true, 
       data: { 
-        message: 'Замена ПУ успешно оформлена',
+        message: result.appealClosed 
+          ? 'Замена ПУ оформлена, заявка автоматически закрыта' 
+          : 'Замена ПУ успешно оформлена',
         newMeterId: result.newMeter.id
       } 
     });

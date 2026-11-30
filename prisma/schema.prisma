@@ -684,6 +684,7 @@ enum UserRole {
   admin
   moderator
   electrician
+  senior
 }
 
 enum UserStatus {

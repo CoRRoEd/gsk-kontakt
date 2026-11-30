@@ -30,10 +30,8 @@ export default async function GarageCardPage({ params }: { params: Promise<{ id:
       meters: { 
         where: { status: 'active' },
         include: {
-          readings: {
-            orderBy: { period: 'desc' },
-            take: 1
-          }
+          readings: { orderBy: { period: 'desc' }, take: 1 },
+          newReplacements: true 
         }
       }
     }
@@ -141,7 +139,12 @@ export default async function GarageCardPage({ params }: { params: Promise<{ id:
         </div>
         
         {activeMeter ? (
-          <GarageMeterAction garageId={garage.id} activeMeter={activeMeter} />
+          <GarageMeterAction 
+            garageId={garage.id} 
+            activeMeter={activeMeter} 
+            // Передаем ссылку на PDF (берем первую запись из истории замен, если она есть)
+            actPdfUrl={activeMeter.newReplacements?.[0]?.actPdfUrl || null}
+          />
         ) : (
           <div className="bg-amber-50 text-amber-800 p-4 rounded-xl border border-amber-200 text-sm flex items-center gap-3">
             У гаража нет активного прибора учёта. Требуется установка нового ПУ.

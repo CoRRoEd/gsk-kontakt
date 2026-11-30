@@ -2,9 +2,8 @@
 
 import { useState } from 'react';
 import ReplaceMeterForm from './ReplaceMeterForm';
-import { Wrench, ChevronDown, ChevronUp, Gauge, CheckCircle2 } from 'lucide-react';
+import { Wrench, ChevronDown, ChevronUp, Gauge, CheckCircle2, FileText } from 'lucide-react';
 
-// Описываем тип данных, который приходит из серверного компонента (page.tsx)
 interface MeterData {
   id: string;
   serialNumber: string;
@@ -18,10 +17,12 @@ interface MeterData {
 
 export default function GarageMeterAction({ 
   garageId, 
-  activeMeter 
+  activeMeter,
+  actPdfUrl // <-- ДОБАВИЛИ ССЫЛКУ НА PDF
 }: { 
   garageId: string; 
   activeMeter: MeterData; 
+  actPdfUrl?: string | null;
 }) {
   const [showForm, setShowForm] = useState(false);
 
@@ -64,19 +65,34 @@ export default function GarageMeterAction({
           </div>
         </div>
         
-        {/* Кнопка открытия/закрытия формы */}
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold transition-all shadow-sm shrink-0 ${
-            showForm 
-              ? 'bg-slate-200 text-slate-700 hover:bg-slate-300' 
-              : 'bg-blue-600 text-white hover:bg-blue-700'
-          }`}
-        >
-          <Wrench size={18} />
-          {showForm ? 'Отменить замену' : 'Заменить ПУ'}
-          {showForm ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-        </button>
+        {/* Блок кнопок */}
+        <div className="flex flex-col gap-2 shrink-0 w-full sm:w-auto">
+          <button
+            onClick={() => setShowForm(!showForm)}
+            className={`flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold transition-all shadow-sm ${
+              showForm 
+                ? 'bg-slate-200 text-slate-700 hover:bg-slate-300' 
+                : 'bg-blue-600 text-white hover:bg-blue-700'
+            }`}
+          >
+            <Wrench size={18} />
+            {showForm ? 'Отменить замену' : 'Заменить ПУ'}
+            {showForm ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+
+          {/* Кнопка скачивания PDF-акта (если он есть) */}
+          {actPdfUrl && (
+            <a 
+              href={actPdfUrl} 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition-all shadow-sm"
+            >
+              <FileText size={18} className="text-red-500" />
+              Скачать Акт (PDF)
+            </a>
+          )}
+        </div>
       </div>
 
       {/* Форма замены (появляется по клику) */}

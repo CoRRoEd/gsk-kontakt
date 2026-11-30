@@ -7,6 +7,8 @@ import { writeFile, mkdir } from 'fs/promises';
 import { join, extname, basename } from 'path';
 import { z } from 'zod';
 
+const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024; // 20 МБ
+
 const documentSchema = z.object({
   title: z.string().min(3, 'Название слишком короткое'),
   type: z.enum(['general_meeting', 'board_report', 'board_decision', 'announcement', 'other']),
@@ -24,6 +26,10 @@ function parseBooleanField(value: FormDataEntryValue | null, defaultValue = true
   if (['false', '0', 'no', 'off'].includes(normalized)) return false;
   if (['true', '1', 'yes', 'on'].includes(normalized)) return true;
   return defaultValue;
+}
+
+function hasPdfHeader(buffer: Buffer): boolean {
+  return buffer.length >= 5 && buffer.subarray(0, 5).toString('ascii') === '%PDF-';
 }
 
 export async function GET(request: NextRequest) {
@@ -49,7 +55,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ ok: true, data: { documents } });
   } catch (error) {
     console.error('Get documents error:', error);
-    return NextResponse.json({ ok: false, error: { message: 'Ошибка загрузки списка документов' } }, { status: 500 });
+    return NextResponse.json(
+      { ok: false, error: { message: 'Ошибка загрузки списка документов' } },
+      { status: 500 }
+    );
   }
 }
 
@@ -85,15 +94,33 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: { message: 'Прикрепите PDF-файл' } }, { status: 400 });
     }
 
-    // ЗАЩИТА: Проверяем, что это действительно PDF
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      return NextResponse.json(
+        { ok: false, error: { message: 'Размер PDF-файла не должен превышать 20 МБ' } },
+        { status: 400 }
+      );
+    }
+
+    // ЗАЩИТА: Проверяем расширение, MIME-тип и сигнатуру %PDF-
     const fileExt = extname(file.name).toLowerCase();
     if (file.type !== 'application/pdf' && fileExt !== '.pdf') {
-      return NextResponse.json({ ok: false, error: { message: 'Можно загружать только файлы формата PDF' } }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: { message: 'Можно загружать только файлы формата PDF' } },
+        { status: 400 }
+      );
+    }
+
+    const bytes = await file.arrayBuffer();
+    const buffer = Buffer.from(bytes);
+
+    if (!hasPdfHeader(buffer)) {
+      return NextResponse.json(
+        { ok: false, error: { message: 'Файл не является корректным PDF-документом' } },
+        { status: 400 }
+      );
     }
 
     // Сохраняем файл
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
     const cleanBaseName =
       basename(file.name, fileExt)
         .replace(/[^a-zA-Z0-9_-]/g, '_')
@@ -115,7 +142,10 @@ export async function POST(request: NextRequest) {
     if (result.data.adoptedAt) {
       const parsedDate = new Date(result.data.adoptedAt);
       if (Number.isNaN(parsedDate.getTime())) {
-        return NextResponse.json({ ok: false, error: { message: 'Некорректная дата принятия документа' } }, { status: 400 });
+        return NextResponse.json(
+          { ok: false, error: { message: 'Некорректная дата принятия документа' } },
+          { status: 400 }
+        );
       }
       adoptedDate = parsedDate;
     }

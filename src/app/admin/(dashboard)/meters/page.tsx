@@ -13,6 +13,9 @@ export default async function MetersPage() {
   const session = await getIronSession<SessionData>(await cookies(), sessionOptions);
   if (!session.userId) redirect('/admin/login');
 
+  // Проверяем, является ли пользователь электриком
+  const isElectrician = session.role === 'electrician';
+
   const meters = await prisma.meter.findMany({
     orderBy: { createdAt: 'desc' },
     include: {
@@ -37,6 +40,9 @@ export default async function MetersPage() {
           <h1 className="text-2xl font-bold text-slate-900">Приборы учёта</h1>
           <p className="text-sm text-slate-500">Всего счётчиков в базе: {meters.length}</p>
         </div>
+        {/* Если электрику тоже запрещено добавлять счётчики напрямую, 
+            эту форму тоже можно обернуть в {!isElectrician && <MeterForm ... />} 
+            Но судя по логике, он их устанавливает, так что оставляем */}
         <MeterForm garages={garageOptions} />
       </div>
 
@@ -49,13 +55,17 @@ export default async function MetersPage() {
               <th className="p-4 font-medium">Тип</th>
               <th className="p-4 font-medium">Нач. показание</th>
               <th className="p-4 font-medium">Статус</th>
-              <th className="p-4 font-medium text-right">Действия</th>
+              {/* СКРЫВАЕМ ЗАГОЛОВОК КОЛОНКИ ДЛЯ ЭЛЕКТРИКА */}
+              {!isElectrician && (
+                <th className="p-4 font-medium text-right">Действия</th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-sm">
             {meters.length === 0 ? (
               <tr>
-                <td colSpan={6} className="p-8 text-center text-slate-500">
+                {/* Меняем colSpan в зависимости от количества колонок */}
+                <td colSpan={isElectrician ? 5 : 6} className="p-8 text-center text-slate-500">
                   Счётчиков пока нет. Добавьте первый прибор учёта.
                 </td>
               </tr>
@@ -81,10 +91,12 @@ export default async function MetersPage() {
                       {meter.status === 'active' ? 'Активен' : 'Архив'}
                     </span>
                   </td>
-                  <td className="p-4 flex justify-end">
-                    {/* Кнопка удаления */}
-                    <DeleteMeterButton meterId={meter.id} serialNumber={meter.serialNumber} />
-                  </td>
+                  {/* СКРЫВАЕМ ЯЧЕЙКУ С КНОПКОЙ ДЛЯ ЭЛЕКТРИКА */}
+                  {!isElectrician && (
+                    <td className="p-4 flex justify-end">
+                      <DeleteMeterButton meterId={meter.id} serialNumber={meter.serialNumber} />
+                    </td>
+                  )}
                 </tr>
               ))
             )}
