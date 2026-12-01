@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth/session';
 import TariffForm from './TariffForm';
-import { Coins, Clock, CalendarDays, CheckCircle2 } from 'lucide-react';
+import { Clock, CalendarDays, CheckCircle2 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,7 +55,7 @@ export default async function TariffsPage() {
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-200">
-              <th className="p-4 font-medium">Услуга/Название</th>
+              <th className="p-4 font-medium">Услуга / Название</th>
               <th className="p-4 font-medium">Единица</th>
               <th className="p-4 font-medium">Цена (Т1)</th>
               <th className="p-4 font-medium">Цена (Т2)</th>
@@ -72,9 +72,9 @@ export default async function TariffsPage() {
               </tr>
             ) : (
               tariffs.map((t) => {
-                // Берем название из базы, или из словаря, или фоллбэк
-                const displayName = t.name || serviceLabels[t.paymentType] || t.paymentType;
-                const unitText = unitLabels[t.unit] || t.unit;
+                // Берем название из базы, или из словаря, или фоллбэк (с приведением типов)
+                const displayName = t.name || serviceLabels[t.paymentType as string] || t.paymentType;
+                const unitText = unitLabels[t.unit as string] || t.unit;
 
                 return (
                   <tr key={t.id} className="hover:bg-slate-50 transition">
