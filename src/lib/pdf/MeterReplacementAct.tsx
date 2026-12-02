@@ -1,8 +1,21 @@
 import React from 'react';
-import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/renderer';
+import { Document, Page, Text, View, StyleSheet, Image, Font } from '@react-pdf/renderer';
+
+// Формируем базовый URL (для локальной разработки это http://localhost:3000)
+const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+
+// Регистрируем ЛОКАЛЬНЫЕ шрифты из папки public/fonts
+Font.register({
+  family: 'Roboto',
+  fonts: [
+    { src: `${baseUrl}/fonts/Roboto-Regular.ttf` }, // Обычный
+    { src: `${baseUrl}/fonts/Roboto-Bold.ttf`, fontWeight: 'bold' } // Жирный
+  ]
+});
 
 const styles = StyleSheet.create({
-  page: { padding: 40, fontFamily: 'Helvetica', fontSize: 11, lineHeight: 1.5 },
+  // Применяем наш шрифт ко всей странице
+  page: { padding: 40, fontFamily: 'Roboto', fontSize: 11, lineHeight: 1.5 },
   header: { fontSize: 14, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, textTransform: 'uppercase' },
   row: { flexDirection: 'row', marginBottom: 6 },
   label: { width: 180, fontWeight: 'bold' },

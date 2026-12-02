@@ -3,8 +3,10 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth/session';
-import { ArrowLeft, Receipt, CheckCircle2, Clock, Printer, Wallet } from 'lucide-react';
+import { ArrowLeft, Receipt, CheckCircle2, Clock, Printer, Wallet, Loader2 } from 'lucide-react';
 import Link from 'next/link';
+
+export const dynamic = 'force-dynamic';
 
 export default async function AppChargesPage() {
   const session = await getIronSession<SessionData>(await cookies(), sessionOptions);
@@ -15,7 +17,13 @@ export default async function AppChargesPage() {
     include: {
       charges: {
         orderBy: { period: 'desc' },
-        include: { garage: true }
+        include: { 
+          garage: true,
+          // ДОБАВЛЕНО: Подтягиваем платежи в статусе "pending" (чеки на проверке)
+          payments: {
+            where: { status: 'pending' }
+          }
+        }
       }
     }
   });
@@ -54,6 +62,10 @@ export default async function AppChargesPage() {
           charges.map((charge) => {
             const serviceName = serviceNames[charge.paymentType] || 'Услуги ГСК';
             const isElectricity = charge.paymentType === 'electricity';
+            
+            // ПРОВЕРКА СТАТУСОВ
+            const isPaid = charge.status === 'paid';
+            const hasPendingPayment = charge.payments && charge.payments.length > 0;
 
             return (
               <div key={charge.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col sm:flex-row">
@@ -65,7 +77,6 @@ export default async function AppChargesPage() {
                       <Receipt size={20} />
                     </div>
                     <div>
-                      {/* ВЫВОДИМ НАЗВАНИЕ УСЛУГИ КРУПНО */}
                       <h3 className="font-bold text-slate-900 text-lg">
                         {serviceName}
                       </h3>
@@ -75,7 +86,6 @@ export default async function AppChargesPage() {
                     </div>
                   </div>
 
-                  {/* Блок с деталями (Показываем только если это свет) */}
                   {isElectricity ? (
                     <div className="grid grid-cols-2 gap-4 mt-4 bg-slate-50 p-3 rounded-xl">
                       <div>
@@ -99,43 +109,64 @@ export default async function AppChargesPage() {
                 </div>
 
                 {/* Правая часть: Сумма и Действия */}
-                <div className="p-6 sm:w-64 flex flex-col justify-center items-start sm:items-end bg-slate-50/50">
+                <div className="p-6 sm:w-72 flex flex-col justify-center items-start sm:items-end bg-slate-50/50 shrink-0">
                   <p className="text-sm text-slate-500 mb-1">К оплате</p>
                   <p className="text-3xl font-bold text-slate-900 mb-3">
                     {Number(charge.amount).toLocaleString('ru-RU', { minimumFractionDigits: 2 })} ₽
                   </p>
                   
-                  {charge.status === 'paid' ? (
+                  {isPaid ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700 w-full sm:w-auto justify-center">
                       <CheckCircle2 size={14} />
                       Оплачено
                     </span>
                   ) : (
                     <div className="w-full flex flex-col gap-2">
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700 w-full sm:w-auto justify-center">
-                        <Clock size={14} />
-                        Ожидает оплаты
-                      </span>
                       
+                      {/* СТАТУС */}
+                      {hasPendingPayment ? (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700 w-full sm:w-auto justify-center">
+                          <Clock size={14} />
+                          На проверке
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700 w-full sm:w-auto justify-center">
+                          <Clock size={14} />
+                          Ожидает оплаты
+                        </span>
+                      )}
+                      
+                      {/* КНОПКИ */}
                       <div className="flex gap-2 mt-1 w-full">
                         <a 
                           href={`/api/app/charges/${charge.id}/bill`}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex-1 flex items-center justify-center gap-1.5 bg-white border border-slate-200 text-slate-700 px-3 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 transition"
+                          className="flex-1 flex items-center justify-center gap-1.5 bg-white border border-slate-200 text-slate-700 px-3 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 transition whitespace-nowrap"
                           title="Скачать квитанцию"
                         >
                           <Printer size={16} />
                           <span className="hidden sm:inline">Квитанция</span>
                         </a>
 
-                        <Link 
-                          href={`/app/charges/${charge.id}/pay`}
-                          className="flex-1 flex items-center justify-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"
-                        >
-                          <Wallet size={16} />
-                          Оплатить
-                        </Link>
+                        {/* БЛОКИРОВКА КНОПКИ, ЕСЛИ ЧЕК УЖЕ ОТПРАВЛЕН */}
+                        {hasPendingPayment ? (
+                          <button 
+                            disabled 
+                            className="flex-1 flex items-center justify-center gap-1.5 bg-slate-200 text-slate-500 px-3 py-2 rounded-lg text-sm font-medium cursor-not-allowed whitespace-nowrap"
+                          >
+                            <Loader2 size={16} className="animate-spin" />
+                            На проверке
+                          </button>
+                        ) : (
+                          <Link 
+                            href={`/app/charges/${charge.id}/pay`}
+                            className="flex-1 flex items-center justify-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition whitespace-nowrap shadow-sm"
+                          >
+                            <Wallet size={16} />
+                            Оплатить
+                          </Link>
+                        )}
                       </div>
                     </div>
                   )}

@@ -3,9 +3,8 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { sessionOptions, SessionData } from '@/lib/auth/session';
-import GenerateButton from './GenerateButton';
-import ManualChargeButton from './ManualChargeButton';
 import AdminChargeActions from './AdminChargeActions';
+import MassChargeForm from './MassChargeForm'; // <-- Импортируем новую форму
 import { Search } from 'lucide-react';
 
 export default async function ChargesPage({ 
@@ -19,6 +18,7 @@ export default async function ChargesPage({
   const resolvedParams = await searchParams;
   const searchQuery = resolvedParams.search || '';
 
+  // 1. Формируем условие поиска
   let whereClause: any = {};
   if (searchQuery) {
     whereClause = {
@@ -31,13 +31,25 @@ export default async function ChargesPage({
     };
   }
 
+  // 2. Получаем начисления
   const charges = await prisma.charge.findMany({
     where: whereClause,
     orderBy: { createdAt: 'desc' },
     include: { owner: true, garage: true }
   });
 
-  // ПРЕОБРАЗУЕМ Decimal и Date в безопасные типы для клиента
+  // 3. Получаем активные тарифы для массового начисления
+  const activeTariffs = await prisma.tariffSet.findMany({
+    where: { status: 'active' },
+    orderBy: { createdAt: 'desc' }
+  });
+
+  // 4. Считаем количество активных гаражей
+  const activeGaragesCount = await prisma.garage.count({
+    where: { status: 'active' }
+  });
+
+  // 5. Преобразуем Decimal и Date в безопасные типы для клиента
   const safeCharges = charges.map(c => ({
     id: c.id,
     period: c.period.toISOString(), 
@@ -45,9 +57,17 @@ export default async function ChargesPage({
     consumptionT1: Number(c.consumptionT1),
     consumptionT2: c.consumptionT2 ? Number(c.consumptionT2) : null,
     status: c.status,
-    paymentType: c.paymentType, // <-- ДОБАВИЛИ ЭТУ СТРОКУ!
+    paymentType: c.paymentType,
     owner: { fullName: c.owner.fullName },
     garage: { row: c.garage.row, block: c.garage.block, number: c.garage.number }
+  }));
+
+  // Преобразуем тарифы для передачи в клиентский компонент MassChargeForm
+  const safeTariffs = activeTariffs.map(t => ({
+    id: t.id,
+    name: t.name,
+    priceT1: Number(t.priceT1),
+    paymentType: t.paymentType
   }));
 
   const totalAmount = safeCharges.reduce((acc, curr) => acc + curr.amount, 0);
@@ -63,6 +83,7 @@ export default async function ChargesPage({
         </div>
         
         <div className="flex flex-wrap items-center gap-3">
+          {/* Поиск */}
           <form className="relative">
             <input 
               type="text" 
@@ -74,8 +95,11 @@ export default async function ChargesPage({
             <Search className="absolute left-3 top-2.5 text-slate-400" size={18} />
           </form>
           
-          <ManualChargeButton />
-          <GenerateButton />
+          {/* НОВАЯ КНОПКА/ФОРМА ВМЕСТО СТАРЫХ */}
+          <MassChargeForm 
+            tariffs={safeTariffs} 
+            activeGaragesCount={activeGaragesCount} 
+          />
         </div>
       </div>
 
