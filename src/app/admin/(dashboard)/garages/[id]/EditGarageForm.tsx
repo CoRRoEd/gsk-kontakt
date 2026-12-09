@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Save, Loader2, Gauge } from 'lucide-react';
-import ReplaceMeterForm from './ReplaceMeterForm';
 
 export default function EditGarageForm({ garage, meters }: { garage: any, meters: any[] }) {
   const router = useRouter();
@@ -92,7 +91,7 @@ export default function EditGarageForm({ garage, meters }: { garage: any, meters
             <label className="block text-xs font-semibold text-slate-500 mb-1 uppercase tracking-wider">Статус</label>
             <select value={status} onChange={e => setStatus(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none">
               <option value="active">Активен</option>
-              <option value="under_construction">Строительство</option> {/* <-- ДОБАВИЛИ */}
+              <option value="under_construction">Строительство</option>
               <option value="no_owner">Без собственника</option>
               <option value="inactive">Не используется</option>
               <option value="archived">Архив</option>
@@ -119,9 +118,9 @@ export default function EditGarageForm({ garage, meters }: { garage: any, meters
           </div>
         </div>
 
-        {/* Приборы учёта */}
+        {/* Приборы учёта (ТОЛЬКО ДЛЯ ЧТЕНИЯ) */}
         <div className="pt-2">
-          <label className="block text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wider">Приборы учёта</label>
+          <label className="block text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wider">Текущие приборы учёта (только чтение)</label>
           <div className="flex flex-wrap gap-2 items-center">
             {meters.length === 0 ? (
               <div className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-slate-100 text-slate-400 italic">
@@ -136,11 +135,10 @@ export default function EditGarageForm({ garage, meters }: { garage: any, meters
                 </div>
               ))
             )}
-            <ReplaceMeterForm 
-              garageId={garage.id} 
-              oldMeter={meters[0] ? { id: meters[0].id, serialNumber: meters[0].serialNumber } : null} 
-            />
           </div>
+          <p className="text-xs text-slate-400 mt-2">
+            Для замены ПУ используйте кнопку в блоке «Прибор учёта» выше.
+          </p>
         </div>
 
         <div>

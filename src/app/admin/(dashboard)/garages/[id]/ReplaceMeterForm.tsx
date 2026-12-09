@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Upload, AlertTriangle, Loader2, Camera, CheckCircle, Edit3 } from 'lucide-react';
+import { Upload, AlertTriangle, Loader2, Camera, CheckCircle, Edit3, Wrench } from 'lucide-react';
 
 export default function ReplaceMeterForm({ garageId, activeMeterId }: { garageId: string, activeMeterId: string }) {
   const router = useRouter();
@@ -111,7 +111,7 @@ export default function ReplaceMeterForm({ garageId, activeMeterId }: { garageId
     );
   }
 
-  // Обычная форма (скрыта, когда идет проверка, но остается в DOM для formRef)
+  // Обычная форма
   return (
     <form ref={formRef} onSubmit={handleInitialSubmit} className="space-y-6 bg-slate-50 p-6 rounded-2xl border border-slate-200 mt-4">
       
@@ -205,6 +205,3 @@ export default function ReplaceMeterForm({ garageId, activeMeterId }: { garageId
     </form>
   );
 }
-
-// Не забудь импорт Wrench
-import { Wrench } from 'lucide-react';

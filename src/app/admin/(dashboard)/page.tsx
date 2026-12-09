@@ -19,14 +19,14 @@ export default async function AdminDashboardPage() {
     chairman: 'Председатель', accountant: 'Бухгалтер', admin: 'Администратор', moderator: 'Модератор', electrician: 'Электрик',
   };
 
-  // Проверяем права на просмотр финансов
+  // Проверяем права
   const canSeeFinances = ['chairman', 'admin', 'accountant'].includes(user.role);
+  const canSeeMeters = ['chairman', 'admin', 'electrician'].includes(user.role); // <-- Бухгалтеру тут false
 
   // === СБОР РЕАЛЬНЫХ ДАННЫХ ===
 
   const totalGarages = await prisma.garage.count({ where: { status: 'active' } });
   
-  // Данные по показаниям (нужны всем)
   const now = new Date();
   const currentPeriod = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1));
   const activeMeters = await prisma.meter.findMany({
@@ -39,7 +39,6 @@ export default async function AdminDashboardPage() {
   const missingReadingsCount = activeMeters.filter(m => m.readings.length === 0).length;
   const recentMissing = activeMeters.filter(m => m.readings.length === 0).slice(0, 5);
 
-  // === ФИНАНСОВЫЕ ДАННЫЕ (только для бухгалтера/председателя) ===
   let totalOwners = 0;
   let totalDebt = 0;
   let pendingPaymentsCount = 0;
@@ -172,14 +171,18 @@ export default async function AdminDashboardPage() {
           </div>
         )}
 
-        {/* Не сдали показания (видят все) */}
+        {/* Не сдали показания (видят все, но ссылка "Все ПУ" скрыта для бухгалтера) */}
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <AlertCircle size={20} className="text-amber-500" />
               Нет показаний за месяц
             </h2>
-            <Link href="/admin/meters" className="text-sm text-blue-600 hover:underline">Все ПУ</Link>
+            
+            {/* Вот здесь мы скрываем ссылку */}
+            {canSeeMeters && (
+              <Link href="/admin/meters" className="text-sm text-blue-600 hover:underline">Все ПУ</Link>
+            )}
           </div>
           
           <div className="space-y-4 text-sm">

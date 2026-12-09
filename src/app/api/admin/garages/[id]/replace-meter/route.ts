@@ -62,7 +62,17 @@ export async function POST(
     const newMeterPhotoUrl = await saveFile(newPhoto, 'meter_new');
 
     // 4. Транзакция
-    const result = await prisma.$transaction(async (tx) => {
+      const result = await prisma.$transaction(async (tx) => {
+        
+      // ПРОВЕРКА: Нельзя создать второй активный счетчик
+      const existingMeters = await tx.meter.findMany({
+        where: { garageId, status: 'active' }
+      });
+
+      if (existingMeters.length > 0 && !oldMeterId) {
+        throw new Error('У гаража уже есть активный ПУ. Необходимо сначала архивировать старый.');
+      }
+
       // А) Архивация старого счетчика
       await tx.meter.update({
         where: { id: oldMeterId },
