@@ -12,7 +12,6 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // 1. Проверка прав доступа (Электрик, Председатель или Админ)
     const session = await getIronSession<SessionData>(await cookies(), sessionOptions);
     const allowedRoles = ['electrician', 'chairman', 'admin'];
     
@@ -23,7 +22,6 @@ export async function POST(
     const { id: garageId } = await params;
     const formData = await request.formData();
     
-    // 2. Извлекаем данные из формы
     const oldMeterId = formData.get('oldMeterId') as string;
     const oldFinalT1 = formData.get('oldFinalT1') as string;
     const oldFinalT2 = formData.get('oldFinalT2') as string | null;
@@ -31,13 +29,13 @@ export async function POST(
     const reason = formData.get('reason') as string;
     
     const newSerial = formData.get('newSerial') as string;
+    const newModel = formData.get('newModel') as string | null;
     const newInitialT1 = formData.get('newInitialT1') as string;
     const newInitialT2 = formData.get('newInitialT2') as string | null;
     
     const oldPhoto = formData.get('oldPhoto') as File | null;
     const newPhoto = formData.get('newPhoto') as File | null;
 
-    // Базовая валидация
     if (!oldMeterId || !oldFinalT1 || !sealStatus || !newSerial || !newInitialT1) {
       return NextResponse.json({ ok: false, error: { message: 'Заполнены не все обязательные поля' } }, { status: 400 });
     }
@@ -46,7 +44,19 @@ export async function POST(
       return NextResponse.json({ ok: false, error: { message: 'Необходимо прикрепить фото старого и нового ПУ' } }, { status: 400 });
     }
 
-    // 3. Сохранение файлов (в локальную папку public/uploads)
+    // === ПРОВЕРКА НА ДУБЛИКАТ СЕРИЙНОГО НОМЕРА ===
+    const duplicateMeter = await prisma.meter.findUnique({
+      where: { serialNumber: newSerial }
+    });
+
+    if (duplicateMeter) {
+      return NextResponse.json(
+        { ok: false, error: { message: `Счётчик с заводским номером "${newSerial}" уже есть в базе!` } }, 
+        { status: 400 }
+      );
+    }
+
+    // === СОХРАНЕНИЕ ФОТО ===
     const uploadDir = join(process.cwd(), 'public', 'uploads');
     await mkdir(uploadDir, { recursive: true });
 
@@ -61,33 +71,36 @@ export async function POST(
     const oldMeterPhotoUrl = await saveFile(oldPhoto, 'meter_old');
     const newMeterPhotoUrl = await saveFile(newPhoto, 'meter_new');
 
-    // 4. Транзакция
-      const result = await prisma.$transaction(async (tx) => {
-        
-      // ПРОВЕРКА: Нельзя создать второй активный счетчик
-      const existingMeters = await tx.meter.findMany({
-        where: { garageId, status: 'active' }
+    const result = await prisma.$transaction(async (tx) => {
+      // Проверка предыдущих показаний
+      const prevReading = await tx.reading.findFirst({
+        where: { meterId: oldMeterId },
+        orderBy: { period: 'desc' }
       });
+      const oldMeter = await tx.meter.findUnique({ where: { id: oldMeterId } });
+      const baseT1 = prevReading ? Number(prevReading.readingT1) : Number(oldMeter?.initialReadingT1 || 0);
+      const baseT2 = prevReading?.readingT2 ? Number(prevReading.readingT2) : (oldMeter?.initialReadingT2 ? Number(oldMeter.initialReadingT2) : null);
 
-      if (existingMeters.length > 0 && !oldMeterId) {
-        throw new Error('У гаража уже есть активный ПУ. Необходимо сначала архивировать старый.');
+      if (Number(oldFinalT1) < baseT1) {
+        throw new Error(`Финальное показание T1 (${oldFinalT1}) меньше предыдущего (${baseT1})`);
+      }
+      if (baseT2 !== null && oldFinalT2 && Number(oldFinalT2) < baseT2) {
+        throw new Error(`Финальное показание T2 (${oldFinalT2}) меньше предыдущего (${baseT2})`);
       }
 
-      // А) Архивация старого счетчика
+      // 1. Архивация старого
       await tx.meter.update({
         where: { id: oldMeterId },
-        data: { 
-          status: 'replaced', 
-          removedAt: new Date() 
-        }
+        data: { status: 'replaced', removedAt: new Date() }
       });
 
-      // Б) Создание нового счетчика
+      // 2. Создание нового
       const isDual = !!oldFinalT2 || !!newInitialT2;
       const newMeter = await tx.meter.create({
         data: {
           garageId,
           serialNumber: newSerial,
+          model: newModel || null,
           meteringType: isDual ? 'dual' : 'single',
           initialReadingT1: Number(newInitialT1),
           initialReadingT2: newInitialT2 ? Number(newInitialT2) : null,
@@ -96,7 +109,7 @@ export async function POST(
         }
       });
 
-      // В) Создание записи о замене
+      // 3. Запись о замене
       const replacement = await tx.meterReplacement.create({
         data: {
           oldMeterId,
@@ -105,21 +118,17 @@ export async function POST(
           oldFinalReadingT1: Number(oldFinalT1),
           oldFinalReadingT2: oldFinalT2 ? Number(oldFinalT2) : null,
           reason: reason || 'Плановая замена',
-          sealStatus,
+          sealStatus: sealStatus,
           oldMeterPhotoUrl,
           newMeterPhotoUrl,
           performedById: session.userId
         }
       });
 
-      // Г) Логика Протокола-2 (Если пломба нарушена)
+      // 4. Логика Протокола-2 (Уведомление о нарушении пломбы)
       if (sealStatus === 'compromised') {
-        // Ищем Председателя для назначения проблемы
-        const chairman = await tx.user.findFirst({ 
-          where: { role: 'chairman', status: 'active' } 
-        });
+        const chairman = await tx.user.findFirst({ where: { role: 'chairman', status: 'active' } });
 
-        // Создаем запись в журнале проблем
         await tx.problemGarage.create({
           data: {
             garageId,
@@ -137,7 +146,6 @@ export async function POST(
           }
         });
 
-        // Создаем уведомление для Председателя (если он найден)
         if (chairman) {
           await tx.notification.create({
             data: {
@@ -155,8 +163,7 @@ export async function POST(
         }
       }
 
-      // Д) АВТОМАТИЧЕСКОЕ ЗАКРЫТИЕ ЗАЯВКИ СОБСТВЕННИКА
-      // Ищем активную заявку на замену ПУ для этого гаража
+      // 5. ОТПРАВЛЯЕМ ЗАЯВКУ НА ПРОВЕРКУ ПРЕДСЕДАТЕЛЮ (уведомление в колокольчик)
       const activeAppeal = await tx.appeal.findFirst({
         where: {
           garageId: garageId,
@@ -169,28 +176,40 @@ export async function POST(
         await tx.appeal.update({
           where: { id: activeAppeal.id },
           data: {
-            status: 'resolved',
-            resolution: 'Работы выполнены. Прибор учета заменен.',
-            isReadByOwner: false // Уведомляем собственника (зажигаем колокольчик)
+            status: 'pending_approval', // <-- Ждет подтверждения
+            resolution: 'Электрик выполнил работы. Ожидает проверки и начисления.',
+            isReadByOwner: false,
+            replacementId: replacement.id // <-- Привязываем замену
           }
         });
+
+        // Создаем уведомление для Председателя
+        const chairman = await tx.user.findFirst({ where: { role: 'chairman', status: 'active' } });
+        
+        if (chairman) {
+          await tx.notification.create({
+            data: {
+              userId: chairman.id,
+              type: 'TASK_COMPLETED',
+              channel: 'internal',
+              payload: {
+                title: 'Заявка ожидает подтверждения',
+                message: `Электрик заменил ПУ. Проверьте фото и начислите оплату.`,
+                url: `/admin/appeals` // Ссылка на страницу заявок
+              },
+              status: 'queued'
+            }
+          });
+        }
       }
 
-      return { replacement, newMeter, appealClosed: !!activeAppeal };
+      return { replacement, newMeter };
     });
 
-    return NextResponse.json({ 
-      ok: true, 
-      data: { 
-        message: result.appealClosed 
-          ? 'Замена ПУ оформлена, заявка автоматически закрыта' 
-          : 'Замена ПУ успешно оформлена',
-        newMeterId: result.newMeter.id
-      } 
-    });
+    return NextResponse.json({ ok: true, data: { message: 'Замена ПУ оформлена' } });
 
-  } catch (error) {
+  } catch (error: any) {
     console.error('Replace meter error:', error);
-    return NextResponse.json({ ok: false, error: { message: 'Ошибка сервера при замене ПУ' } }, { status: 500 });
+    return NextResponse.json({ ok: false, error: { message: error.message || 'Ошибка сервера при замене ПУ' } }, { status: 500 });
   }
 }

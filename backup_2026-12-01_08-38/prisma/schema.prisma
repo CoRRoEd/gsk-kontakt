@@ -128,17 +128,24 @@ model Meter {
 }
 
 model MeterReplacement {
-  id                String   @id @default(uuid())
-  oldMeterId        String   @map("old_meter_id")
-  newMeterId        String   @map("new_meter_id")
-  replacedAt        DateTime @map("replaced_at")
-  oldFinalReadingT1 Decimal  @map("old_final_reading_t1") @db.Decimal(12, 2)
-  oldFinalReadingT2 Decimal? @map("old_final_reading_t2") @db.Decimal(12, 2)
-  reason            String
-  performedById     String?  @map("performed_by_id")
-  createdAt         DateTime @default(now()) @map("created_at")
-  newMeter          Meter    @relation("NewMeter", fields: [newMeterId], references: [id])
-  oldMeter          Meter    @relation("OldMeter", fields: [oldMeterId], references: [id])
+  id                 String   @id @default(uuid())
+  oldMeterId         String   @map("old_meter_id")
+  newMeterId         String   @map("new_meter_id")
+  replacedAt         DateTime @map("replaced_at")
+  oldFinalReadingT1  Decimal  @map("old_final_reading_t1") @db.Decimal(12, 2)
+  oldFinalReadingT2  Decimal? @map("old_final_reading_t2") @db.Decimal(12, 2)
+  reason             String
+  
+  sealStatus         String   @map("seal_status") 
+  oldMeterPhotoUrl   String?  @map("old_meter_photo_url")
+  newMeterPhotoUrl   String?  @map("new_meter_photo_url")
+  actPdfUrl          String?  @map("act_pdf_url")
+  
+  performedById      String?  @map("performed_by_id")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  oldMeter Meter @relation("OldMeter", fields: [oldMeterId], references: [id])
+  newMeter Meter @relation("NewMeter", fields: [newMeterId], references: [id])
 
   @@map("meter_replacements")
 }

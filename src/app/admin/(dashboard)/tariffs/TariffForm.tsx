@@ -18,6 +18,8 @@ const SERVICE_OPTIONS = [
   { value: 'box_rent_daily', label: 'Аренда бокса по-суточно' },
   { value: 'box_rent_month', label: 'Аренда бокса на мес.' },
   { value: 'electricity', label: 'Электроэнергия (ПУ)' },
+  { value: 'penalty', label: 'Штраф (за нарушение)' }, // <-- ДОБАВЛЕНО
+  { value: 'late_fee', label: 'Пеня (за просрочку)' }, // <-- ДОБАВЛЕНО
 ];
 
 const UNIT_OPTIONS = [

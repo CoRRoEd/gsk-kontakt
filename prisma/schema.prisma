@@ -72,22 +72,32 @@ model Owner {
 }
 
 model Garage {
-  id              String         @id @default(uuid())
-  block           String
-  row             String
-  number          Int
-  status          GarageStatus   @default(active)
-  areaSqm         Decimal?       @map("area_sqm") @db.Decimal(10, 2)
-  createdAt       DateTime       @default(now()) @map("created_at")
-  updatedAt       DateTime       @updatedAt @map("updated_at")
-  cadastralNumber String?        @map("cadastral_number")
-  floors          Int            @default(1)
-  notes           String?
-  charges         Charge[]
-  balance         GarageBalance?
-  meters          Meter[]
-  owners          OwnerGarage[]
+  id String @id @default(uuid())
 
+  // Строгий порядок: Ряд - Блок - Бокс
+  row    String // Ряд (например, "6" или "6/1")
+  block  String // Блок (например, "1" или "2")
+  number Int // Номер бокса (например, 32)
+
+  // Дополнительные характеристики
+  floors          Int      @default(1) // Этажность (1 или 2)
+  cadastralNumber String?  @map("cadastral_number") // Кадастровый номер
+  areaSqm         Decimal? @map("area_sqm") @db.Decimal(10, 2) // Площадь
+  notes           String? // Примечания
+
+  status    GarageStatus @default(active)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  // Связи
+  owners  OwnerGarage[]
+  meters  Meter[]
+  balance GarageBalance?
+  charges Charge[]
+
+  appeals Appeal[]
+
+  // Уникальность
   @@unique([row, block, number])
   @@map("garages")
 }
@@ -110,6 +120,7 @@ model Meter {
   id                 String             @id @default(uuid())
   garageId           String             @map("garage_id")
   serialNumber       String             @unique @map("serial_number")
+  model              String? // <-- ДОБАВЛЕНО: Модель ПУ (например, "Меркурий 234")
   meteringType       MeteringType       @map("metering_type")
   initialReadingT1   Decimal            @map("initial_reading_t1") @db.Decimal(12, 2)
   initialReadingT2   Decimal?           @map("initial_reading_t2") @db.Decimal(12, 2)
@@ -135,10 +146,17 @@ model MeterReplacement {
   oldFinalReadingT1 Decimal  @map("old_final_reading_t1") @db.Decimal(12, 2)
   oldFinalReadingT2 Decimal? @map("old_final_reading_t2") @db.Decimal(12, 2)
   reason            String
-  performedById     String?  @map("performed_by_id")
-  createdAt         DateTime @default(now()) @map("created_at")
-  newMeter          Meter    @relation("NewMeter", fields: [newMeterId], references: [id])
-  oldMeter          Meter    @relation("OldMeter", fields: [oldMeterId], references: [id])
+
+  sealStatus       String  @map("seal_status")
+  oldMeterPhotoUrl String? @map("old_meter_photo_url")
+  newMeterPhotoUrl String? @map("new_meter_photo_url")
+  actPdfUrl        String? @map("act_pdf_url")
+
+  performedById String?  @map("performed_by_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  oldMeter Meter @relation("OldMeter", fields: [oldMeterId], references: [id])
+  newMeter Meter @relation("NewMeter", fields: [newMeterId], references: [id])
 
   @@map("meter_replacements")
 }
@@ -191,7 +209,7 @@ model TariffSet {
   name        String
   paymentType PaymentType  @default(electricity) @map("payment_type")
   tariffType  TariffType   @map("tariff_type")
-  unit        TariffUnit @default(month) // <-- ДОБАВИМ ЭТОТ ПАРАМЕТР
+  unit        TariffUnit   @default(month) // <-- ДОБАВИМ ЭТОТ ПАРАМЕТР
   priceT1     Decimal      @map("price_t1") @db.Decimal(10, 2)
   priceT2     Decimal?     @map("price_t2") @db.Decimal(10, 2)
   validFrom   DateTime     @map("valid_from")
@@ -539,21 +557,27 @@ model AdPhoto {
 }
 
 model Appeal {
-  id            String       @id @default(uuid())
-  userId        String?      @map("user_id")
-  topic         AppealTopic
-  subject       String
-  body          String
-  contactPhone  String?      @map("contact_phone")
-  contactEmail  String?      @map("contact_email")
-  status        AppealStatus @default(new)
-  assignedToId  String?      @map("assigned_to_id")
-  resolution    String?
-  createdAt     DateTime     @default(now()) @map("created_at")
-  updatedAt     DateTime     @updatedAt @map("updated_at")
-  isReadByOwner Boolean      @default(true) @map("is_read_by_owner")
-  garageId      String?      @map("garage_id")
-  user          User?        @relation(fields: [userId], references: [id])
+  id               String       @id @default(uuid())
+  userId           String?      @map("user_id")
+  garageId         String?      @map("garage_id")
+  replacementId    String?      @map("replacement_id")
+  topic            AppealTopic
+  subject          String
+  body             String
+  contactPhone     String?      @map("contact_phone")
+  contactEmail     String?      @map("contact_email")
+  status           AppealStatus @default(new)
+  assignedToId     String?      @map("assigned_to_id")
+  scheduledAt      DateTime?    @map("scheduled_at")
+  resolution       String?
+  isReadByOwner    Boolean      @default(true) @map("is_read_by_owner")
+  isReadByChairman Boolean      @default(false) @map("is_read_by_chairman")
+  acceptedAt       DateTime?    @map("accepted_at")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  user   User?   @relation(fields: [userId], references: [id])
+  garage Garage? @relation(fields: [garageId], references: [id])
 
   @@map("appeals")
 }
@@ -761,22 +785,23 @@ enum TariffStatus {
 
 enum PaymentType {
   electricity
-  membership_fee        // Членский взнос
-  targeted_fee          // Целевой взнос
-  garage_connection     // Подключение гаража
-  meter_replacement     // Замена ПУ
+  membership_fee // Членский взнос
+  targeted_fee // Целевой взнос
+  garage_connection // Подключение гаража
+  meter_replacement // Замена ПУ
   parking_guarded_daily // Охраняемая стоянка сутки
   parking_guarded_month // Охраняемая стоянка месяц
-  tow_territory         // Эвакуатор по территории
-  tow_call              // Заказ эвакуатора
-  lift_rent             // Аренда подъёмника
-  box_rent_daily        // Аренда бокса сутки
-  box_rent_month        // Аренда бокса месяц
+  tow_territory // Эвакуатор по территории
+  tow_call // Заказ эвакуатора
+  lift_rent // Аренда подъёмника
+  box_rent_daily // Аренда бокса сутки
+  box_rent_month // Аренда бокса месяц
   maintenance_fee
   debt_payment
   debt_carryover
-  penalty
+  penalty // Штраф за нарушение правил
   adjustment
+  late_fee // Пеня
 }
 
 enum TariffUnit {
@@ -896,6 +921,7 @@ enum AppealTopic {
 enum AppealStatus {
   new
   in_progress
+  pending_approval
   resolved
   rejected
 }

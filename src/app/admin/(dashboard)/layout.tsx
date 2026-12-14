@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { 
-  LayoutDashboard, Users, Warehouse, Gauge, Upload, Settings, 
+  LayoutDashboard, Users, Warehouse, Gauge, Settings, 
   Coins, Receipt, Wallet, FileSpreadsheet, Download, Megaphone,
   FileText, ShieldAlert 
 } from 'lucide-react';
@@ -26,33 +26,40 @@ export default async function AdminLayout({
     redirect('/admin/login');
   }
 
-  // Определяем права доступа
   const isManagement = ['chairman', 'admin'].includes(session.role);
   const isAccountant = session.role === 'accountant';
   const isElectrician = session.role === 'electrician';
   const isModerator = session.role === 'moderator';
 
-  // Загружаем уведомления для Председателя и Админа
+  // Уведомления и непрочитанные обращения для Председателя/Админа
   let notifications: any[] = [];
+  let unreadAppealsCount = 0;
+
   if (isManagement && session.userId) {
     const dbNotifs = await prisma.notification.findMany({
       where: { userId: session.userId, status: 'queued' },
       orderBy: { createdAt: 'desc' },
       take: 10
     });
-    
+
     notifications = dbNotifs.map(n => {
       const payload = n.payload as any;
       return {
         id: n.id,
-        title: payload?.title || 'Системное уведомление',
-        message: payload?.message || 'Требуется ваше внимание',
-        url: payload?.url || '/admin'
+        title: String(payload?.title || 'Системное уведомление'),
+        message: String(payload?.message || 'Требуется ваше внимание'),
+        url: String(payload?.url || '/admin/appeals')
       };
+    });
+
+    unreadAppealsCount = await prisma.appeal.count({
+      where: {
+        isReadByChairman: false,
+        status: { in: ['new', 'in_progress', 'pending_approval'] }
+      }
     });
   }
 
-  // Общие пункты, которые видят все
   const commonLinks = (
     <Link href="/admin" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 hover:text-white transition-colors w-full whitespace-nowrap">
       <LayoutDashboard size={20} className="shrink-0" />
@@ -62,15 +69,12 @@ export default async function AdminLayout({
 
   return (
     <div className="min-h-screen flex bg-slate-50 overflow-hidden">
-      {/* БОКОВОЕ МЕНЮ */}
       <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col shadow-xl z-20 shrink-0">
         <AdminLogoLink />
         
         <nav className="flex-1 p-4 space-y-1 overflow-y-auto overflow-x-hidden">
-          
           {commonLinks}
 
-          {/* МЕНЮ ПРЕДСЕДАТЕЛЯ И АДМИНА */}
           {isManagement && (
             <>
               <Link href="/admin/owners" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 hover:text-white transition-colors w-full whitespace-nowrap">
@@ -124,7 +128,6 @@ export default async function AdminLayout({
             </>
           )}
 
-          {/* МЕНЮ БУХГАЛТЕРА */}
           {isAccountant && (
             <>
               <Link href="/admin/tariffs" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 hover:text-white transition-colors w-full whitespace-nowrap">
@@ -139,19 +142,20 @@ export default async function AdminLayout({
             </>
           )}
 
-          {/* МЕНЮ ЭЛЕКТРИКА (без вкладки "Гаражи") */}
           {isElectrician && (
             <>
+              <Link href="/admin/garages" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 hover:text-white transition-colors w-full whitespace-nowrap">
+                <Warehouse size={20} className="shrink-0" /><span className="font-medium">Гаражи</span>
+              </Link>
               <Link href="/admin/meters" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 hover:text-white transition-colors w-full whitespace-nowrap">
                 <Gauge size={20} className="shrink-0" /><span className="font-medium">Приборы учёта</span>
               </Link>
               <Link href="/admin/appeals" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 hover:text-white transition-colors w-full whitespace-nowrap">
-                <FileText size={20} className="shrink-0" /><span className="font-medium">Заявки</span>
+                <FileText size={20} className="shrink-0" /><span className="font-medium">Мои задачи</span>
               </Link>
             </>
           )}
 
-          {/* МЕНЮ МОДЕРАТОРА */}
           {isModerator && (
             <>
               <Link href="/admin/owners" className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 hover:text-white transition-colors w-full whitespace-nowrap">
@@ -162,7 +166,6 @@ export default async function AdminLayout({
               </Link>
             </>
           )}
-
         </nav>
 
         <div className="p-4 border-t border-slate-800 shrink-0">
@@ -170,10 +173,7 @@ export default async function AdminLayout({
         </div>
       </aside>
 
-      {/* ОСНОВНАЯ ЧАСТЬ (ШАПКА + КОНТЕНТ) */}
       <main className="flex-1 flex flex-col overflow-hidden">
-        
-        {/* ВЕРХНЯЯ ПАНЕЛЬ (ШАПКА) */}
         <header className="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-8 shrink-0 z-10">
           <div className="text-slate-500 font-medium">
             Панель управления ГСК
@@ -189,14 +189,15 @@ export default async function AdminLayout({
               <p className="text-xs text-slate-500">{session.phone}</p>
             </div>
             
-            {/* КОЛОКОЛЬЧИК (только для Председателя и Админа) */}
             {isManagement && (
-              <NotificationBell notifications={notifications} />
+              <NotificationBell
+                notifications={notifications}
+                unreadAppealsCount={unreadAppealsCount}
+              />
             )}
           </div>
         </header>
 
-        {/* КОНТЕНТ СТРАНИЦЫ */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden bg-slate-50">
           {children}
         </div>

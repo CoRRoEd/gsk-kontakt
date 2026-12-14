@@ -72,21 +72,13 @@ model Owner {
 }
 
 model Garage {
-  id              String         @id @default(uuid())
-  block           String
-  row             String
-  number          Int
-  status          GarageStatus   @default(active)
-  areaSqm         Decimal?       @map("area_sqm") @db.Decimal(10, 2)
-  createdAt       DateTime       @default(now()) @map("created_at")
-  updatedAt       DateTime       @updatedAt @map("updated_at")
-  cadastralNumber String?        @map("cadastral_number")
-  floors          Int            @default(1)
-  notes           String?
-  charges         Charge[]
-  balance         GarageBalance?
-  meters          Meter[]
-  owners          OwnerGarage[]
+  // ... все существующие поля ...
+  owners           OwnerGarage[]
+  meters           Meter[]
+  balance          GarageBalance?
+  charges          Charge[]
+  
+  appeals          Appeal[]
 
   @@unique([row, block, number])
   @@map("garages")

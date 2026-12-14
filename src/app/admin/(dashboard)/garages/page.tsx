@@ -10,6 +10,8 @@ import GarageSortSelect from './GarageSortSelect';
 import SearchBar from './SearchBar';
 import CreateGarageModal from './CreateGarageModal';
 
+export const dynamic = 'force-dynamic';
+
 export default async function GaragesPage({ 
   searchParams 
 }: { 
@@ -17,6 +19,8 @@ export default async function GaragesPage({
 }) {
   const session = await getIronSession<SessionData>(await cookies(), sessionOptions);
   if (!session.userId) redirect('/admin/login');
+
+  const isElectrician = session.role === 'electrician';
 
   const resolvedParams = await searchParams;
   const sortType = resolvedParams.sort;
@@ -42,9 +46,7 @@ export default async function GaragesPage({
       OR: [
         { row: { contains: searchQuery, mode: 'insensitive' } },
         { block: { contains: searchQuery, mode: 'insensitive' } },
-        // Если поиск похож на число, ищем по номеру бокса
         ...(isNaN(Number(searchQuery)) ? [] : [{ number: Number(searchQuery) }]),
-        // Ищем по ФИО собственника
         {
           owners: {
             some: {
@@ -58,11 +60,12 @@ export default async function GaragesPage({
     };
   }
 
-  // 3. Получаем гаражи с учетом поиска и сортировки
+  // 3. Получаем гаражи с учетом поиска, сортировки и балансов
   const garages = await prisma.garage.findMany({
     where: whereClause,
     orderBy: orderBy,
     include: { 
+      balance: true,
       owners: { 
         where: { endedAt: null },
         include: { 
@@ -93,14 +96,18 @@ export default async function GaragesPage({
         </div>
         
         <div className="flex gap-2 shrink-0 items-center">
-          {/* Селект сортировки */}
           <GarageSortSelect />
 
-          <a href="/api/admin/export/garages" className="flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-4 py-2 rounded-lg hover:bg-slate-50 transition text-sm font-medium">
-            <Download size={18} />
-            Экспорт
-          </a>
-          <CreateGarageModal />
+          {/* СКРЫВАЕМ ЭКСПОРТ И СОЗДАНИЕ ОТ ЭЛЕКТРИКА */}
+          {!isElectrician && (
+            <>
+              <a href="/api/admin/export/garages" className="flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-4 py-2 rounded-lg hover:bg-slate-50 transition text-sm font-medium">
+                <Download size={18} />
+                Экспорт
+              </a>
+              <CreateGarageModal />
+            </>
+          )}
         </div>
       </div>
 
@@ -115,7 +122,7 @@ export default async function GaragesPage({
               <th className="p-4 font-medium">Площадь</th>
               <th className="p-4 font-medium">Собственник</th>
               <th className="p-4 font-medium">Телефон</th>
-              <th className="p-4 font-medium">Кадастр №</th>
+              <th className="p-4 font-medium">Долг</th>
               <th className="p-4 font-medium">Примечания</th>
             </tr>
           </thead>
@@ -130,6 +137,7 @@ export default async function GaragesPage({
               garages.map((garage) => {
                 const activeOwner = garage.owners[0]?.owner;
                 const phone = activeOwner?.user?.phones?.[0]?.phone || '—';
+                const debt = Number(garage.balance?.debtAmount || 0);
 
                 return (
                   <tr key={garage.id} className="hover:bg-slate-50 transition">
@@ -152,7 +160,17 @@ export default async function GaragesPage({
                       )}
                     </td>
                     <td className="p-4 text-slate-600">{phone}</td>
-                    <td className="p-4 text-slate-600">{garage.cadastralNumber || '—'}</td>
+                    
+                    <td className="p-4">
+                      {debt > 0 ? (
+                        <span className="font-bold text-red-600 whitespace-nowrap">
+                          {debt.toLocaleString('ru-RU')} ₽
+                        </span>
+                      ) : (
+                        <span className="text-green-600 text-xs bg-green-50 px-2 py-1 rounded-md border border-green-100">Нет</span>
+                      )}
+                    </td>
+
                     <td className="p-4 text-slate-600 max-w-[150px] truncate">{garage.notes || '—'}</td>
                   </tr>
                 );
